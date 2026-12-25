@@ -101,7 +101,7 @@ internal sealed class SplitPointer : Form
         start.Enabled=false;
         start.Click+=delegate { BeginTest(); };
         guide.SetBounds(256,438,625,36);
-        guide.Text="测试中鼠标仅用于本实验。按 Esc 或右键退出，切换窗口也会停止。";
+        guide.Text="测试中鼠标仅用于本实验。按 Esc 退出，切换窗口也会停止。";
         pad.SetBounds(460,96,420,310);
         pad.BackColor=Color.White;
         score.SetBounds(14,14,395,38);
@@ -233,8 +233,7 @@ internal sealed class SplitPointer : Form
         }
         if(expired || Native.GetForegroundWindow()!=Handle) return Native.CallNextHookEx(IntPtr.Zero,n,w,l);
         if(reason!=null || clock.ElapsedMilliseconds>=Duration) return (IntPtr)1;
-        if(id==516 || id==517) Fail("右键停止");
-        else if(id==Native.Motion || id==Native.Down || id==Native.Up)
+        if(id==Native.Motion || id==Native.Down || id==Native.Up)
         {
             Point now;
             if((d.flags&1)!=0 || !Native.GetCursorPos(out now)) Fail("出现其他自动输入");

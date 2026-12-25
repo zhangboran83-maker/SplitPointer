@@ -1,59 +1,59 @@
 # SplitPointer
 
-**在同一个 Windows 桌面上，把物理鼠标交给虚拟光标 A，把系统光标 B 留给自动化程序。**
+**桌面实验版 0.5.1 · Windows 11 x64**　[下载 ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip) · [详细说明](DESKTOP.md) · [English](#english)
 
-SplitPointer 是一个可以复现的双鼠标实验。两边在不同进程中接收点击，共用一个 Windows 会话。无需虚拟机、内核驱动、管理员权限或联网。界面为中文。
+你在主屏拖动窗口，程序在副屏滚动网页。两边共用一个 Windows 桌面。移动手里的鼠标，紫色箭头 **A** 跟着你走。蓝圈 **B** 标出程序控制的系统光标。
 
-> **实验范围**　A 仅控制自带的绿色靶区，B 仅操作自带的两个 Windows 按钮。B 使用固定的本地自动路线。当前版本没有外部 AI 控制接口，也没有为任意应用、键盘、拖拽或滚轮提供隔离。请勿将测试通过解读为所有 Windows 软件都能独立操作。
+> **开始后会临时拦截整个桌面的鼠标输入，最长 30 秒。按 Esc 紧急停止。右键保留普通用途。** 第一次请选普通窗口试用，避免编辑、发送、删除或付款。
 
-## 运行
+## 试一次网页和拖窗联测
 
-1. 在 Windows 11 x64 下载源代码压缩包并全部解压到可写目录。保留所有文件在原来的位置。
-2. 双击 **run.cmd**。脚本使用系统自带的 .NET Framework 4.x 编译器构建，运行隐藏窗口测试，通过后打开实验。也可以单独执行 **build.cmd**，再运行 **bin\SplitPointer.exe**。请将 Receiver.exe 与主程序放在一起。
-3. 如果有两块屏幕，请看非主屏。先结束其他拖动、点击或输入任务，确认两个区域都可见，再点 **开始测试**。
-4. 在 20 秒内移动物理鼠标，用左侧紫色箭头交替点击绿色圆点。右侧系统光标会在两个按钮之间移动并点击。请在 B 移动时也移动 A，在 B 第一次和最后一次点击之间至少命中一次。
-5. **Esc、鼠标右键或切换窗口可提前停止。** 屏幕显示本轮结果，汇总保存在本机 bin/result.txt。不要把个人桌面截图或原始日志发到公开 issue。
-
-**注意**　启动实验后，会临时拦截当前桌面的鼠标输入，包括其他物理鼠标的输入。右键用于退出，滚轮、中键等在实验中被抑制。请勿在需要持续控制鼠标时启动。若有异常，按 Esc，必要时用 Alt+F4 关闭窗口。程序没有自启动项或后台服务。独立计时器会尝试在超时后卸载钩子。若检测到真实光标已被移走，程序不会强行将其拉回。
-
-## 原理
-
-~~~text
-物理鼠标 ──► 低级鼠标钩子 ──► A 的独立坐标 ──► Receiver.exe
-                                                  绿圆 / WM_MOUSE*
-本地控制程序 ──► 带来源标记的 SendInput ──► 系统光标 B ──► Windows 按钮
-~~~
-
-- A 用低级鼠标事件中的候选位置减去当前系统光标位置，累加到自己的客户区坐标。钩子拦截物理事件，通过 PostMessage 投递移动、按下和抬起。未使用物理设备 ID。触摸、触控板、远程会话、其他注入程序及特殊 DPI 布局可能影响效果。
-- B 每次点击前检查前台窗口、系统位置和按钮句柄。低级钩子检查注入标记，按钮检查位置和事件顺序，最后核对 Click 回调。标记用于区分输入来源，不能用于安全认证。
-- 结束时先解除拦截，再检查鼠标是否回到原位置。通过排在 A 的鼠标消息之后的停止消息，等待子进程处理完队列，再比对坐标、错误数、点击数和按目标几何位置计算的命中数。只记录每轮统计和结束原因，不保存轨迹、键盘内容或截图。
+1. [下载源码 ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip)，全部解压，打开里面的 **SplitPointer-main** 文件夹。
+2. 在副屏 Chrome 打开[本项目首页](https://github.com/zhangboran83-maker/SplitPointer)，滚到顶部，保持该标签页可见。主屏打开一个普通窗口，例如记事本。
+3. 双击 **desktop-run.cmd**。脚本会在本机编译并自测。控制台打开后，点蓝色的 **开始网页任务和拖窗测试**，再点一下主屏窗口的内容区并松手。
+4. 看到 A 和 B 后，用 A 按住主屏窗口顶部中间的空白处，缓慢拖动 3 秒再松手。观察 B 是否在副屏找到下方表格、核对四行并滚回页首。
+5. 试着用 A 双击标题栏空白处切换最大化和还原。双击仍是实验功能，采用自绘标题栏的应用需要分别验证。
 
 ## 怎么判断结果
 
-| 指标 | 意义 |
+下表是 B 在本页寻找的目标。四项指标对应随项目保留的绿圆实验。
+
+| 指标 | 看什么 |
 | --- | --- |
-| A 发送 / 收到 | 一次完整左键按下、抬起算一次。点在绿圆外也必须收到 |
-| A 命中 | 按下和抬起均处于当前绿圆内。未命中不等于丢失 |
-| B 发送 / 按钮响应 | 对照带标记的事件、按钮按下与抬起和实际回调 |
-| 同时移动 | B 处于移动阶段时，A 坐标实际发生变化的采样数 |
+| A 发送 / 收到 | 一次按下和抬起算一次。点在圆外也应收到 |
+| A 命中 | 按下和抬起均落在当前绿圆内才计入 |
+| B 发送 / 按钮响应 | 对照程序发出的点击与按钮实际触发的次数 |
+| 同时移动 | B 移动期间，A 的坐标也发生变化的采样次数 |
 
-完整通过要求正常结束、解除钩子并回位，A 计数及最终坐标一致且无接收错误，B 至少完成五次完整点击，A 至少命中两次，出现 B 点击、A 命中、B 再次点击的顺序，并有重叠移动。静止、提前退出或命中次数不足时，证据不足以判定通过。
+**桌面联测请看控制台和本机的 `bin/desktop-result.txt`。** 可以分三步核对结果。
 
-一次 Windows 11 x64 真人测试中，A 发出并收到 25 次点击，其中 22 次命中，B 的 18 次点击全部触发按钮，检测到 658 次重叠移动采样，结束时已核实回位。这是一次受控实验，不能证明长期运行、任意应用兼容或系统级多焦点。
+- **窗口是否跟手**　看“拖窗”的成功次数和尝试次数。若显示 0/0，本轮没有识别到拖窗。
+- **网页是否完成任务**　比较 B 的滚动次数与已确认的页面位移次数，再看表格是否为 4/4、是否回顶。
+- **两边是否有重叠**　`scrollWhileDragging` 大于 0 表示拖窗期间 B 发出了滚动指令。结合实际页面变化判断是否生效。普通点击只统计消息投递，仍需观察应用响应。
 
-## 开发与测试
+## 还有两种试法
 
-- **Native.cs** 包含 Win32 调用和 A 的坐标、按键及统计逻辑。
-- **Receiver.cs** 是独立接收进程，使用自绘靶区处理 Windows 鼠标消息，不申请系统焦点或鼠标捕获。
-- **SplitPointer.cs** 负责实验窗口、输入拦截、B 的固定路线和退出保护。
-- **Tests.cs** 在独立的隐藏窗口测试输入顺序、边界、计数、复位、错误检测和三轮共 768 次模拟点击。测试不安装钩子，不操作系统指针。可单独运行 bin\Tests.exe。
+**仅自由模式**　使用同一个桌面版控制台。B 会等待本机程序通过 `B.exe` 发出命令，可以指定其他窗口。此模式不会自动查表。用法和限制见[桌面版说明](DESKTOP.md)。
 
-修改代码后先关闭旧窗口，再执行 build.cmd。使用普通用户权限。在提出兼容性问题时，请说明 Windows 版本、显示缩放、输入设备类型和失败阶段。下一步需要分别验证原生应用的鼠标捕获、命中测试和焦点依赖。
+**旧版绿圆实验**　关闭桌面版后，双击 **run.cmd**，再点“开始测试”。在 20 秒内用 A 点击左侧绿圆，B 会交替点击右侧两个 Windows 按钮。结束后查看 `bin/result.txt`。这项实验可以离线运行。
+
+## 适用范围
+
+查看[鼠标动作与自测清单](GESTURES.md)，分别验证标题栏双击、内容区选词、拖动和滚轮。
+
+- 不需要第二套 Windows、管理员权限或驱动。构建使用 Windows 自带的 .NET Framework 编译器。需要重新编译时，先关闭正在运行的实验窗口。
+- 桌面联测需要 Chrome 能访问 GitHub，且 Windows 已允许悬停滚动非活动窗口。程序不会替你修改系统设置。请让副屏网页保持可见，避免 A 的窗口挡住 B。
+- A 和 B 按输入来源分流。程序不能按设备区分两只物理鼠标，键盘和前台焦点仍由系统共享。应用可能忽略后台鼠标消息。触屏、远程桌面和高权限窗口的兼容性有待验证。
+- 反馈问题时请说明 Windows 版本、显示缩放、输入设备和未生效的操作。请勿公开私人桌面截图或原始日志。
 
 ## English
 
-SplitPointer is a two-process Windows mouse-routing experiment. A person moves a virtual pointer with a physical mouse. A scripted controller uses the native Windows pointer on two real buttons. Both processes run on one desktop. No second Windows installation, kernel driver, network service or AI account is required.
+**SplitPointer 0.5.1** is an experimental two-pointer tool for a single Windows desktop. Your physical mouse drives the purple pointer A. A local program drives the native cursor B, marked by a blue ring. The interface is in Chinese.
 
-On Windows 11 x64, extract the source and run **run.cmd**. It builds locally with the .NET Framework compiler and runs the hidden IPC tests. Click the bottom-left start button to opt in to a 20-second desktop-wide mouse hook. Move the purple arrow and click the alternating green targets while the system cursor operates the right-hand buttons. **Esc or right-click stops the trial.** Other mouse input is suppressed during the trial. Keep other apps idle. The program limits both pointers to its own test surfaces. It does not provide general-purpose dual input, keyboard isolation or a live agent integration.
+1. On Windows 11 x64, [download the source ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip) and extract it. Open [this repository](https://github.com/zhangboran83-maker/SplitPointer) at the top of the page in Chrome on the second display. Keep the tab visible.
+2. Run **desktop-run.cmd** to build and test locally. Click the blue button, then click inside an ordinary window on the main display.
+3. Drag the window by an empty part of its title bar as B scrolls to the table and back. Double-clicking the title bar to maximize or restore is experimental.
 
-MIT license. See [LICENSE](LICENSE).
+**The trial intercepts desktop mouse input for up to 30 seconds. Press Esc to stop. Right-click is routed to the application.** Keyboard focus is shared. Application behavior varies. Free mode waits for local commands. For the original 20-second offline target test, close the desktop version and run **run.cmd**.
+
+[MIT license](LICENSE)
