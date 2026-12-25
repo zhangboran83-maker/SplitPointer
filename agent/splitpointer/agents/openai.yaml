@@ -1,0 +1,4 @@
+interface:
+  display_name: "SplitPointer 双鼠标"
+  short_description: "保留原视觉工具，用户控制 A，助手通过 B 操作本机窗口"
+  default_prompt: "使用 $splitpointer 现在开始操作，继续当前对话中已确定的任务。"

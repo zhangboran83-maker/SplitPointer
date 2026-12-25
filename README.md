@@ -1,10 +1,14 @@
 # SplitPointer
 
-**桌面实验版 0.5.1 · Windows 11 x64**　[下载 ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip) · [详细说明](DESKTOP.md) · [English](#english)
+**桌面实验版 0.6.0 · Windows 11 x64**　[下载 ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip) · [助手接入](ASSISTANT.md) · [详细说明](DESKTOP.md) · [English](#english)
 
 你在主屏拖动窗口，程序在副屏滚动网页。两边共用一个 Windows 桌面。移动手里的鼠标，紫色箭头 **A** 跟着你走。蓝圈 **B** 标出程序控制的系统光标。
 
-> **开始后会临时拦截整个桌面的鼠标输入，最长 30 秒。按 Esc 紧急停止。右键保留普通用途。** 第一次请选普通窗口试用，避免编辑、发送、删除或付款。
+> **开始后会临时拦截整个桌面的鼠标输入。手动测试最长 30 秒，助手会话最长 180 秒。按 Esc 紧急停止。右键保留普通用途。** 第一次请选普通窗口试用，避免编辑、发送、删除或付款。
+
+## 在对话里使用
+
+按[安装指南](ASSISTANT.md)给 Codex 或 WorkBuddy 安装技能。先告诉助手要做什么，再说 **“现在开始操作”**。助手沿用原来的视觉工具看窗口，通过本机程序控制 B。每次只接入一个对话。需要本机可用的视觉工具和桌面执行权限。WorkBuddy 已提供技能文件，自然语言触发仍需在客户端验证。
 
 ## 试一次网页和拖窗联测
 
@@ -48,7 +52,7 @@
 
 ## English
 
-**SplitPointer 0.5.1** is an experimental two-pointer tool for a single Windows desktop. Your physical mouse drives the purple pointer A. A local program drives the native cursor B, marked by a blue ring. The interface is in Chinese.
+**SplitPointer 0.6.0** is an experimental two-pointer tool for a single Windows desktop. Your physical mouse drives the purple pointer A. A local program drives the native cursor B, marked by a blue ring. The interface is in Chinese. Optional [assistant sessions](ASSISTANT.md) last up to 180 seconds and require local desktop access.
 
 1. On Windows 11 x64, [download the source ZIP](https://github.com/zhangboran83-maker/SplitPointer/archive/refs/heads/main.zip) and extract it. Open [this repository](https://github.com/zhangboran83-maker/SplitPointer) at the top of the page in Chrome on the second display. Keep the tab visible.
 2. Run **desktop-run.cmd** to build and test locally. Click the blue button, then click inside an ordinary window on the main display.

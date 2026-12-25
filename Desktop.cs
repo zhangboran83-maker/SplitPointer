@@ -9,9 +9,9 @@ using System.Windows.Forms;
 
 // Local opt-in experiment. Windows has one focus and one mouse capture.
 // No keyboard hook, driver, network endpoint, clipboard or stored screen images.
-internal sealed class Desktop : Form
+internal sealed partial class Desktop : Form
 {
-    const int Duration=30000;
+    int Duration {get{return agent==null?30000:AgentLink.Duration;}}
     const string Live="Local\\SplitPointerBManualV2";
     readonly Button trial=new Button(), manual=new Button();
     readonly Label state=new Label(), hint=new Label();
@@ -52,10 +52,11 @@ internal sealed class Desktop : Form
     TitleMove drag=new TitleMove();
     int ownPid=Process.GetCurrentProcess().Id;
 
-    Desktop()
+    Desktop(AgentLink link)
     {
+        agent=link;
         cb=MouseHook;
-        Text="SplitPointer  0.5.1    /    桌面双鼠标";
+        Text="SplitPointer  0.6.0    /    桌面双鼠标";
         Font=new Font("Microsoft YaHei UI",15,FontStyle.Regular,GraphicsUnit.Pixel);
         AutoScaleMode=AutoScaleMode.None;
         FormBorderStyle=FormBorderStyle.FixedSingle;
@@ -75,7 +76,8 @@ internal sealed class Desktop : Form
             try { Step(); } catch(Exception ex){ End("异常停止 "+ex.GetType().Name); }
         };
         FormClosing+=delegate {End("关闭");};
-        var win=Page.Browser();var display=win==IntPtr.Zero?
+        if(agent!=null)ConfigureAgent();
+        var win=agent==null?Page.Browser():IntPtr.Zero;var display=win==IntPtr.Zero?
             (Array.Find(Screen.AllScreens,x=>!x.Primary)??Screen.PrimaryScreen):Screen.FromHandle(win);
         var r=display.WorkingArea;
         Location=new Point(r.Right-Width-18,r.Bottom-Height-15);
@@ -84,7 +86,7 @@ internal sealed class Desktop : Form
     protected override bool ShowWithoutActivation {get{return true;}}
     static bool Valid(Point p) {return Screen.FromPoint(p).Bounds.Contains(p);}
     bool Our(IntPtr h) {return Native.Belongs(h,ownPid);}
-    static bool LockKeys() {return Desk.Key(1)||Desk.Key(2)||Desk.Key(4)||Desk.Modifier();}
+    static bool LockKeys() {return Desk.Key(1)||Desk.Key(2)||Desk.Key(4)||Desk.Key(5)||Desk.Key(6)||Desk.Modifier();}
     void Arm(bool auto)
     {
         if(armed||running)return;
@@ -139,19 +141,21 @@ internal sealed class Desktop : Form
         if(!input.Start()){End("无法启动拦截");return;}
         armed=false;running=true; watch.Restart();
         int id=++seq;
-        if(!scripted)live=new System.Threading.EventWaitHandle(true,System.Threading.EventResetMode.ManualReset,Live);
+        if(!scripted&&agent==null)live=new System.Threading.EventWaitHandle(true,System.Threading.EventResetMode.ManualReset,Live);
         watchdog=new System.Threading.Timer(delegate {
             lock(sync)
             {
                 if(seq!=id)return;
-                if(watch.ElapsedMilliseconds>Duration+250 || Desk.Key(27))
+                if(agent!=null?AgentWatchdog():(watch.ElapsedMilliseconds>Duration+250 || Desk.Key(27)))
                 {
+                    if(agent!=null)agent.Stop.Set();
                     timedOut=true;
                     input.Stop();
                 }
             }
         },null,80,50);
-        if(scripted){
+        if(agent!=null)agent.Open();
+        else if(scripted){
             MoveB(target);
             if(resume){stage="表格已核对，准备回顶";rowCount=4;turning=true;turnAt=baseTop;}
         }
@@ -161,7 +165,8 @@ internal sealed class Desktop : Form
         }
     }
     void Fail(string message){if(fault==null)fault=message;}
-    bool Active(){return running&&!timedOut&&fault==null&&watch.ElapsedMilliseconds<Duration&&!Desk.Key(27);}
+    bool Active(){return running&&!timedOut&&fault==null&&watch.ElapsedMilliseconds<Duration&&!Desk.Key(27)&&
+                         (agent==null||!agent.Stop.WaitOne(0));}
     IntPtr MouseHook(int n,IntPtr w,IntPtr l)
     {
         if(n<0||!running||timedOut)return Native.CallNextHookEx(IntPtr.Zero,n,w,l);
@@ -172,6 +177,7 @@ internal sealed class Desktop : Form
             if(lane==Lane.Unknown){unknown++;Fail("未知模拟输入");return (IntPtr)1;}
             if(lane==Lane.Program)
             {
+                if(agent!=null)return AgentPacket(msg,d)?Native.CallNextHookEx(IntPtr.Zero,n,w,l):(IntPtr)1;
                 if(msg==Native.Up && bHeld){bHeld=false;bClicks++;return Native.CallNextHookEx(IntPtr.Zero,n,w,l);}
                 if(!Active() || (scripted && msg!=Native.Motion && msg!=0x20A)) return (IntPtr)1;
                 if(!scripted&&(blockB||humanDown))return (IntPtr)1;
@@ -195,6 +201,7 @@ internal sealed class Desktop : Form
             if(!Native.GetCursorPos(out real)){Fail("位置不可读");return (IntPtr)1;}
             int high=unchecked((short)(d.data>>16));
             int press=Buttons.Down(msg,high), release=Buttons.Up(msg,high);
+            if(agent!=null&&(press!=0||release!=0||msg==0x20A||msg==0x20E))buttonBlocked=true;
             if(press!=0)humanDown=true;
             if(release!=0)humanDown=false;
             if(msg==Native.Motion||press!=0||release!=0||msg==0x20A||msg==0x20E)
@@ -400,13 +407,19 @@ internal sealed class Desktop : Form
         if(real!=b && ms>120 && (!shifted||ms>=next)){End("发现无法归属的系统位移");return;}
         InputPump.Packet packet;
         for(int k=0;k<256 && input.Queue.TryDequeue(out packet);k++)ProcessHuman(packet);
-        blockB=drag.Moving;
+        blockB=drag.Moving || (agent!=null&&(drag.Busy||held!=IntPtr.Zero));
         if(a!=prevA){purple.Place(a);prevA=a;}
         if(b!=prevB){blue.Place(b);prevB=b;}
         drag.Pump(ms);
         if(drag.Problem!=null){End(drag.Problem);return;}
         if(tracking&&!drag.Busy){tracking=false;Route(Native.Motion,0);}
         if(scripted)RunTrial(ms);
+        if(agent!=null){
+            if(agent.StartAck.WaitOne(0))agent.Poll(Perform);
+            string banner="A 你的鼠标    B 助手    "+((Duration-ms+999)/1000)+" 秒    Esc 紧急停止";
+            if(state.Text!=banner)state.Text=banner;
+            return;
+        }
         string s="双鼠标工作中    "+(30-ms/1000)+" 秒   /   Esc 紧急停止\nA  点击 "+aClicks+"    右键 "+rightCount+"    滚动 "+aWheels+"    B  滚动 "+bWheels+"    拖窗 "+drag.Finalized+
             "\n"+(scripted?stage+"   "+verified+" 次":"自由模式   B 可跨应用")+"  最大化 "+drag.Maximized+"  还原 "+drag.Restored;
         if(state.Text!=s)state.Text=s;
@@ -415,6 +428,7 @@ internal sealed class Desktop : Form
     {
         if(!armed&&!running)return;
         bool active=running;
+        if(agent!=null)agent.Stop.Set();
         // Give the physical mouse back at A before unhooking. If the system
         // cursor already moved away from B, never snap it back.
         Point p;
@@ -435,6 +449,11 @@ internal sealed class Desktop : Form
         }
         reading=null;
         purple.Hide();blue.Hide();
+        if(agent!=null){
+            pump.Stop();
+            if(IsHandleCreated&&!Disposing)BeginInvoke(new Action(Close));
+            return;
+        }
         trial.Enabled=manual.Enabled=true;
         if(!active){state.Text=why+"，尚未接管鼠标。";return;}
 
@@ -451,16 +470,25 @@ internal sealed class Desktop : Form
         catch(IOException){}catch(UnauthorizedAccessException){}
     }
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         Native.SetProcessDpiAwarenessContext((IntPtr)(-4));
         Application.EnableVisualStyles();
+        if(args.Length!=0&&(args.Length!=2||args[0]!="--agent"))return 1;
         bool first;
-        using(var one=new System.Threading.Mutex(true,"Local\\SplitPointerLabV1",out first)){
-            if(!first){MessageBox.Show("请先关闭已打开的 SplitPointer 实验窗口。");return 2;}
-            using(var app=new Desktop()){
-                try{Application.Run(app);}
-                finally{app.End("退出");app.purple.Dispose();app.blue.Dispose();}
+        using(var one=new System.Threading.Mutex(true,AgentLink.Singleton,out first)){
+            if(!first){if(args.Length==0)MessageBox.Show("请先关闭已打开的 SplitPointer 实验窗口。");return 2;}
+            AgentLink link=null;
+            if(args.Length>0){
+                try{link=new AgentLink(args[1],false);}catch(Exception){return 3;}
+            }
+            using(link){
+                try{
+                    using(var app=new Desktop(link)){
+                        try{Application.Run(app);if(link!=null)return app.startCode;}
+                        finally{app.End("退出");app.purple.Dispose();app.blue.Dispose();}
+                    }
+                }finally{if(link!=null)link.Finish();}
             }
         }
         return 0;
